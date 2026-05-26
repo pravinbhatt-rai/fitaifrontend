@@ -23,7 +23,7 @@ export default function LoginScreen() {
 
         <View className="flex-row justify-center mt-8 gap-1">
           <UIText muted>Don't have an account?</UIText>
-          <Link href="/(auth)/register">
+          <Link href="/(onboarding)/welcome">
             <UIText className="text-primary-500 font-sans-semibold">Sign Up</UIText>
           </Link>
         </View>

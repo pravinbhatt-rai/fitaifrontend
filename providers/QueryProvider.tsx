@@ -1,9 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 import NetInfo from '@react-native-community/netinfo';
-import { mmkvStorage } from '@/utils/storage';
 
 onlineManager.setEventListener((setOnline) => {
   return NetInfo.addEventListener((state) => {
@@ -11,7 +8,7 @@ onlineManager.setEventListener((setOnline) => {
   });
 });
 
-const queryClient = new QueryClient({
+export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 1000 * 60 * 5,
@@ -32,27 +29,14 @@ const queryClient = new QueryClient({
   },
 });
 
-const persister = createSyncStoragePersister({
-  storage: {
-    getItem: (key) => mmkvStorage.getItem(key),
-    setItem: (key, value) => mmkvStorage.setItem(key, value),
-    removeItem: (key) => mmkvStorage.removeItem(key),
-  },
-});
-
 interface QueryProviderProps {
   children: React.ReactNode;
 }
 
 export function QueryProvider({ children }: QueryProviderProps) {
   return (
-    <PersistQueryClientProvider
-      client={queryClient}
-      persistOptions={{ persister, maxAge: 1000 * 60 * 60 * 24 }}
-    >
+    <QueryClientProvider client={queryClient}>
       {children}
-    </PersistQueryClientProvider>
+    </QueryClientProvider>
   );
 }
-
-export { queryClient };

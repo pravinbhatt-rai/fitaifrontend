@@ -4,9 +4,14 @@ import { useAuthStore } from '@/store/auth.store';
 
 export default function AuthLayout() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const isOnboarded = useAuthStore((s) => s.isOnboarded);
 
-  if (isAuthenticated) {
+  if (isAuthenticated && isOnboarded) {
     return <Redirect href="/(tabs)" />;
+  }
+
+  if (isAuthenticated && !isOnboarded) {
+    return <Redirect href="/(onboarding)/welcome" />;
   }
 
   return (

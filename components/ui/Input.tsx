@@ -1,6 +1,7 @@
 import React, { useState, forwardRef } from 'react';
-import { TextInput, View, Pressable, type TextInputProps } from 'react-native';
+import { TextInput, View, Pressable, type TextInputProps, StyleSheet } from 'react-native';
 import { UIText } from './Text';
+import { C, clayInput, clayShadow } from '@/constants/clay';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -31,36 +32,50 @@ export const Input = forwardRef<TextInput, InputProps>(
     const hasError = !!error;
 
     return (
-      <View className={`w-full ${containerClassName}`}>
+      <View style={{ width: '100%' }}>
         {label && (
-          <UIText variant="label" className="mb-1.5 text-neutral-700 dark:text-neutral-300">
-            {label}
+          <UIText
+            variant="label"
+            style={{ marginBottom: 8, color: C.textSecondary, fontSize: 13, fontWeight: '600', letterSpacing: 0.5 }}
+          >
+            {label.toUpperCase()}
           </UIText>
         )}
 
         <View
-          className={[
-            'flex-row items-center rounded-xl border bg-neutral-50 dark:bg-neutral-800',
-            hasError
-              ? 'border-red-500'
-              : focused
-                ? 'border-primary-500'
-                : 'border-neutral-200 dark:border-neutral-700',
-          ].join(' ')}
+          style={[
+            {
+              flexDirection: 'row',
+              alignItems: 'center',
+              overflow: 'hidden',
+            },
+            clayInput(focused, hasError),
+          ]}
         >
-          {leftIcon && <View className="pl-3">{leftIcon}</View>}
+          {leftIcon && (
+            <View style={{ paddingLeft: 14, paddingRight: 4 }}>
+              {leftIcon}
+            </View>
+          )}
 
           <TextInput
             ref={ref}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
-            placeholderTextColor="#94a3b8"
-            className={`flex-1 px-4 py-3.5 text-base font-sans text-neutral-900 dark:text-neutral-100 ${className}`}
+            placeholderTextColor={C.textMuted}
+            style={{
+              flex: 1,
+              paddingHorizontal: leftIcon ? 8 : 16,
+              paddingVertical: 14,
+              fontSize: 15,
+              color: C.textPrimary,
+              fontWeight: '400',
+            }}
             {...props}
           />
 
           {rightIcon && (
-            <Pressable onPress={onRightIconPress} className="pr-3">
+            <Pressable onPress={onRightIconPress} style={{ paddingRight: 14, paddingLeft: 4 }}>
               {rightIcon}
             </Pressable>
           )}
@@ -69,7 +84,11 @@ export const Input = forwardRef<TextInput, InputProps>(
         {(error || hint) && (
           <UIText
             variant="caption"
-            className={`mt-1 ${hasError ? 'text-red-500' : 'text-neutral-500 dark:text-neutral-400'}`}
+            style={{
+              marginTop: 6,
+              fontSize: 12,
+              color: hasError ? C.rose : C.textMuted,
+            }}
           >
             {error ?? hint}
           </UIText>

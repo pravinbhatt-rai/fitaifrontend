@@ -19,8 +19,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     bundleIdentifier: 'com.fitai.app',
     infoPlist: {
-      NSCameraUsageDescription: 'FitAI uses the camera to scan food barcodes.',
-      NSPhotoLibraryUsageDescription: 'FitAI accesses photos for profile pictures.',
+      NSCameraUsageDescription: 'FitAI uses the camera to analyse food photos.',
+      NSPhotoLibraryUsageDescription: 'FitAI accesses your photo library to log food.',
+      NSLocationWhenInUseUsageDescription: 'FitAI tracks your jog route to claim territory.',
+      NSLocationAlwaysAndWhenInUseUsageDescription: 'FitAI tracks your jog route to claim territory.',
     },
   },
   android: {
@@ -29,7 +31,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: '#0f172a',
     },
     package: 'com.fitai.app',
-    permissions: ['CAMERA', 'READ_EXTERNAL_STORAGE'],
+    permissions: [
+      'CAMERA',
+      'READ_EXTERNAL_STORAGE',
+      'ACCESS_FINE_LOCATION',
+      'ACCESS_COARSE_LOCATION',
+    ],
   },
   web: {
     bundler: 'metro',
@@ -48,12 +55,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         backgroundColor: '#0f172a',
       },
     ],
+    'expo-location',
     [
-      'react-native-mmkv',
+      'expo-image-picker',
       {
-        ios: {
-          deploymentTarget: '15.1',
-        },
+        photosPermission: 'FitAI accesses your photo library to log food.',
+        cameraPermission: 'FitAI uses the camera to analyse food photos.',
       },
     ],
   ],

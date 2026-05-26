@@ -1,9 +1,10 @@
 import React from 'react';
-import { Pressable, ActivityIndicator, View } from 'react-native';
+import { Pressable, ActivityIndicator, View, StyleSheet } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { UIText } from './Text';
+import { C, clayShadow } from '@/constants/clay';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'success';
 type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps {
@@ -17,34 +18,22 @@ interface ButtonProps {
   rightIcon?: React.ReactNode;
   fullWidth?: boolean;
   className?: string;
+  accentColor?: string;
 }
 
-const variantClasses: Record<Variant, string> = {
-  primary: 'bg-primary-500 active:bg-primary-600',
-  secondary: 'bg-neutral-100 dark:bg-neutral-800 active:bg-neutral-200 dark:active:bg-neutral-700',
-  outline: 'border border-primary-500 bg-transparent active:bg-primary-50 dark:active:bg-primary-950',
-  ghost: 'bg-transparent active:bg-neutral-100 dark:active:bg-neutral-800',
-  danger: 'bg-red-500 active:bg-red-600',
+const variantConfig: Record<Variant, { bg: string; text: string; shadow: string }> = {
+  primary:   { bg: C.violet,   text: '#fff',         shadow: C.violet   },
+  success:   { bg: C.emerald,  text: '#fff',         shadow: C.emerald  },
+  danger:    { bg: C.rose,     text: '#fff',         shadow: C.rose     },
+  secondary: { bg: C.surface3, text: C.textPrimary,  shadow: C.purple   },
+  outline:   { bg: 'transparent', text: C.violet,    shadow: C.violet   },
+  ghost:     { bg: 'transparent', text: C.textSecondary, shadow: 'transparent' },
 };
 
-const variantTextClasses: Record<Variant, string> = {
-  primary: 'text-white',
-  secondary: 'text-neutral-900 dark:text-neutral-100',
-  outline: 'text-primary-500',
-  ghost: 'text-neutral-700 dark:text-neutral-300',
-  danger: 'text-white',
-};
-
-const sizeClasses: Record<Size, string> = {
-  sm: 'h-9 px-3 rounded-lg',
-  md: 'h-12 px-5 rounded-xl',
-  lg: 'h-14 px-7 rounded-2xl',
-};
-
-const textSizeClasses: Record<Size, string> = {
-  sm: 'text-sm',
-  md: 'text-base',
-  lg: 'text-lg',
+const sizeConfig: Record<Size, { height: number; px: number; fontSize: number; radius: number }> = {
+  sm: { height: 40,  px: 16, fontSize: 14, radius: 16 },
+  md: { height: 52,  px: 24, fontSize: 16, radius: 20 },
+  lg: { height: 60,  px: 32, fontSize: 18, radius: 22 },
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -60,45 +49,84 @@ export function Button({
   rightIcon,
   fullWidth = false,
   className = '',
+  accentColor,
 }: ButtonProps) {
   const scale = useSharedValue(1);
+  const translateY = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.value }, { translateY: translateY.value }],
   }));
 
   const isDisabled = disabled || loading;
+  const cfg = variantConfig[variant];
+  const sz = sizeConfig[size];
+  const accent = accentColor ?? cfg.shadow;
+
+  const isOutline = variant === 'outline';
+  const isGhost = variant === 'ghost';
+  const isTransparent = isOutline || isGhost;
 
   return (
     <AnimatedPressable
       onPress={onPress}
-      onPressIn={() => { scale.value = withSpring(0.97, { damping: 20, stiffness: 300 }); }}
-      onPressOut={() => { scale.value = withSpring(1, { damping: 15, stiffness: 200 }); }}
+      onPressIn={() => {
+        scale.value = withSpring(0.96, { damping: 18, stiffness: 400 });
+        translateY.value = withSpring(2, { damping: 18, stiffness: 400 });
+      }}
+      onPressOut={() => {
+        scale.value = withSpring(1, { damping: 12, stiffness: 200 });
+        translateY.value = withSpring(0, { damping: 12, stiffness: 200 });
+      }}
       disabled={isDisabled}
-      style={animatedStyle}
-      className={[
-        'flex-row items-center justify-center',
-        variantClasses[variant],
-        sizeClasses[size],
-        fullWidth ? 'w-full' : 'self-start',
-        isDisabled ? 'opacity-50' : '',
-        className,
-      ].join(' ')}
+      style={[
+        animatedStyle,
+        {
+          height: sz.height,
+          paddingHorizontal: sz.px,
+          borderRadius: sz.radius,
+          backgroundColor: cfg.bg,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          alignSelf: fullWidth ? undefined : 'flex-start',
+          width: fullWidth ? '100%' : undefined,
+          opacity: isDisabled ? 0.5 : 1,
+        },
+        !isTransparent && {
+          borderTopWidth: 1.5,
+          borderTopColor: 'rgba(255,255,255,0.22)',
+          borderLeftWidth: 1,
+          borderLeftColor: 'rgba(255,255,255,0.12)',
+          borderBottomWidth: 2.5,
+          borderBottomColor: 'rgba(0,0,0,0.35)',
+          borderRightWidth: 1,
+          borderRightColor: 'rgba(0,0,0,0.2)',
+          ...(!isDisabled ? clayShadow(accent, 'sm') : {}),
+        },
+        isOutline && {
+          borderWidth: 1.5,
+          borderColor: accent,
+          ...clayShadow(accent, 'xs'),
+        },
+      ]}
     >
       {loading ? (
-        <ActivityIndicator
-          size="small"
-          color={variant === 'primary' || variant === 'danger' ? '#fff' : '#22c55e'}
-        />
+        <ActivityIndicator size="small" color={isTransparent ? accent : '#fff'} />
       ) : (
         <>
-          {leftIcon && <View className="mr-2">{leftIcon}</View>}
+          {leftIcon && <View style={{ marginRight: 8 }}>{leftIcon}</View>}
           <UIText
-            className={`font-sans-semibold ${textSizeClasses[size]} ${variantTextClasses[variant]}`}
+            style={{
+              fontSize: sz.fontSize,
+              fontWeight: '600',
+              color: cfg.text,
+              letterSpacing: 0.2,
+            }}
           >
             {title}
           </UIText>
-          {rightIcon && <View className="ml-2">{rightIcon}</View>}
+          {rightIcon && <View style={{ marginLeft: 8 }}>{rightIcon}</View>}
         </>
       )}
     </AnimatedPressable>

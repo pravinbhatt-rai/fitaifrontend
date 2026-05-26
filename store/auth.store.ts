@@ -2,27 +2,22 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { zustandStorage } from '@/utils/storage';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  avatar?: string;
-  createdAt: string;
-}
+import type { User } from '@/types/user';
 
 interface AuthState {
   user: User | null;
   token: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
+  isOnboarded: boolean;
   isHydrated: boolean;
 }
 
 interface AuthActions {
-  setAuth: (user: User, token: string, refreshToken: string) => void;
+  setAuth: (user: User, token: string, refreshToken?: string) => void;
   setUser: (user: User) => void;
   setToken: (token: string) => void;
+  setOnboarded: (value: boolean) => void;
   logout: () => void;
   setHydrated: () => void;
 }
@@ -32,6 +27,7 @@ const initialState: AuthState = {
   token: null,
   refreshToken: null,
   isAuthenticated: false,
+  isOnboarded: false,
   isHydrated: false,
 };
 
@@ -44,8 +40,13 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         set((state) => {
           state.user = user;
           state.token = token;
-          state.refreshToken = refreshToken;
+          state.refreshToken = refreshToken ?? null;
           state.isAuthenticated = true;
+        }),
+
+      setOnboarded: (value) =>
+        set((state) => {
+          state.isOnboarded = value;
         }),
 
       setUser: (user) =>
@@ -79,6 +80,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         token: state.token,
         refreshToken: state.refreshToken,
         isAuthenticated: state.isAuthenticated,
+        isOnboarded: state.isOnboarded,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHydrated();

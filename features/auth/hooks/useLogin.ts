@@ -8,12 +8,14 @@ import type { LoginFormData } from '@/utils/validation';
 export function useLogin() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const setOnboarded = useAuthStore((s) => s.setOnboarded);
   const toast = useToast();
 
   return useMutation({
     mutationFn: (data: LoginFormData) => authService.login(data),
-    onSuccess: ({ user, tokens }) => {
-      setAuth(user, tokens.token, tokens.refreshToken);
+    onSuccess: (res) => {
+      setAuth(res.user, res.tokens.token, res.tokens.refreshToken);
+      setOnboarded(true);
       router.replace('/(tabs)');
     },
     onError: (error: { response?: { data?: { message?: string } } }) => {

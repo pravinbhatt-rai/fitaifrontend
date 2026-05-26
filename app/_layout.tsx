@@ -10,29 +10,30 @@ import { ToastProvider } from '@/providers/ToastProvider';
 import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
 import { useAuthStore } from '@/store/auth.store';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
-import { useTheme } from '@/hooks/useTheme';
 
 SplashScreen.preventAutoHideAsync();
 
 function RootLayoutNav() {
   const isHydrated = useAuthStore((s) => s.isHydrated);
-  const { isDark } = useTheme();
   useNetworkStatus();
 
+  // Hide splash once Zustand has rehydrated from AsyncStorage
   useEffect(() => {
     if (isHydrated) {
       SplashScreen.hideAsync();
     }
   }, [isHydrated]);
 
+  // Wait for hydration before rendering any route — prevents flash of wrong screen
   if (!isHydrated) return null;
 
   return (
     <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(onboarding)" />
         <Stack.Screen name="+not-found" />
       </Stack>
     </>
@@ -42,7 +43,7 @@ function RootLayoutNav() {
 export default function RootLayout() {
   return (
     <ErrorBoundary>
-      <GestureHandlerRootView className="flex-1">
+      <GestureHandlerRootView style={{ flex: 1 }}>
         <QueryProvider>
           <ThemeProvider>
             <ToastProvider>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { UIText } from './Text';
+import { C } from '@/constants/clay';
 
 type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info';
 type BadgeSize = 'sm' | 'md';
@@ -12,27 +13,43 @@ interface BadgeProps {
   className?: string;
 }
 
-const variantClasses: Record<BadgeVariant, { container: string; text: string }> = {
-  default: { container: 'bg-neutral-100 dark:bg-neutral-700', text: 'text-neutral-600 dark:text-neutral-300' },
-  primary: { container: 'bg-primary-100 dark:bg-primary-900', text: 'text-primary-700 dark:text-primary-300' },
-  success: { container: 'bg-green-100 dark:bg-green-900', text: 'text-green-700 dark:text-green-300' },
-  warning: { container: 'bg-amber-100 dark:bg-amber-900', text: 'text-amber-700 dark:text-amber-300' },
-  error: { container: 'bg-red-100 dark:bg-red-900', text: 'text-red-700 dark:text-red-300' },
-  info: { container: 'bg-blue-100 dark:bg-blue-900', text: 'text-blue-700 dark:text-blue-300' },
-};
-
-const sizeClasses: Record<BadgeSize, { container: string; text: string }> = {
-  sm: { container: 'px-2 py-0.5 rounded-md', text: 'text-xs' },
-  md: { container: 'px-2.5 py-1 rounded-lg', text: 'text-sm' },
+const variantConfig: Record<BadgeVariant, { bg: string; text: string }> = {
+  default:  { bg: C.surface3,                    text: C.textSecondary },
+  primary:  { bg: 'rgba(124,58,237,0.28)',        text: C.violet        },
+  success:  { bg: 'rgba(16,185,129,0.22)',        text: C.emerald       },
+  warning:  { bg: 'rgba(245,158,11,0.22)',        text: C.amber         },
+  error:    { bg: 'rgba(244,63,94,0.22)',         text: C.rose          },
+  info:     { bg: 'rgba(59,130,246,0.22)',        text: C.blue          },
 };
 
 export function Badge({ label, variant = 'default', size = 'md', className = '' }: BadgeProps) {
-  const v = variantClasses[variant];
-  const s = sizeClasses[size];
+  const cfg = variantConfig[variant];
+  const isSmall = size === 'sm';
 
   return (
-    <View className={`${v.container} ${s.container} ${className}`}>
-      <UIText className={`${v.text} ${s.text} font-sans-medium`}>{label}</UIText>
+    <View
+      style={{
+        paddingHorizontal: isSmall ? 8 : 12,
+        paddingVertical: isSmall ? 3 : 5,
+        borderRadius: isSmall ? 8 : 12,
+        backgroundColor: cfg.bg,
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(255,255,255,0.14)',
+        borderBottomWidth: 1,
+        borderBottomColor: 'rgba(0,0,0,0.18)',
+        alignSelf: 'flex-start',
+      }}
+    >
+      <UIText
+        style={{
+          fontSize: isSmall ? 11 : 13,
+          fontWeight: '600',
+          color: cfg.text,
+          letterSpacing: 0.3,
+        }}
+      >
+        {label}
+      </UIText>
     </View>
   );
 }

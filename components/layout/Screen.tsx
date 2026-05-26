@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, View, KeyboardAvoidingView, Platform, type ViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { C } from '@/constants/clay';
 
 interface ScreenProps extends ViewProps {
   children: React.ReactNode;
@@ -10,6 +11,7 @@ interface ScreenProps extends ViewProps {
   keyboardAvoiding?: boolean;
   className?: string;
   contentClassName?: string;
+  bg?: string;
 }
 
 export function Screen({
@@ -20,27 +22,30 @@ export function Screen({
   keyboardAvoiding = false,
   className = '',
   contentClassName = '',
+  bg,
+  style,
   ...props
 }: ScreenProps) {
   const Wrapper = safeArea ? SafeAreaView : View;
+  const bgColor = bg ?? C.bg;
 
   const content = scrollable ? (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerClassName={`flex-grow ${padded ? 'px-4 py-4' : ''} ${contentClassName}`}
+      contentContainerStyle={[{ flexGrow: 1 }, padded && { paddingHorizontal: 16, paddingVertical: 16 }]}
       keyboardShouldPersistTaps="handled"
     >
       {children}
     </ScrollView>
   ) : (
-    <View className={`flex-1 ${padded ? 'px-4 py-4' : ''} ${contentClassName}`}>
+    <View style={[{ flex: 1 }, padded && { paddingHorizontal: 16, paddingVertical: 16 }]}>
       {children}
     </View>
   );
 
   const wrappedContent = keyboardAvoiding ? (
     <KeyboardAvoidingView
-      className="flex-1"
+      style={{ flex: 1 }}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       {content}
@@ -51,7 +56,7 @@ export function Screen({
 
   return (
     <Wrapper
-      className={`flex-1 bg-neutral-50 dark:bg-neutral-900 ${className}`}
+      style={[{ flex: 1, backgroundColor: bgColor }, style as any]}
       {...(props as ViewProps)}
     >
       {wrappedContent}

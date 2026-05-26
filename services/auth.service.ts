@@ -1,50 +1,48 @@
 import { api } from './api';
-import type { ApiResponse } from '@/types/api';
-import type { LoginFormData, RegisterFormData } from '@/utils/validation';
+import type { LoginFormData } from '@/utils/validation';
+import type { User } from '@/types/user';
 
-interface AuthTokens {
-  token: string;
-  refreshToken: string;
-}
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  avatar?: string;
-  createdAt: string;
-}
-
-interface AuthResponse {
+interface BackendAuthResponse {
+  access_token: string;
+  token_type: string;
   user: User;
-  tokens: AuthTokens;
+}
+
+export interface NormalisedAuthResponse {
+  user: User;
+  tokens: {
+    token: string;
+    refreshToken: string;
+  };
+}
+
+function normalise(raw: BackendAuthResponse): NormalisedAuthResponse {
+  return {
+    user: raw.user,
+    tokens: {
+      token: raw.access_token,
+      refreshToken: raw.access_token,
+    },
+  };
 }
 
 export const authService = {
-  login: async (data: LoginFormData): Promise<AuthResponse> => {
-    const response = await api.post<ApiResponse<AuthResponse>>('/auth/login', data);
-    return response.data.data;
+  login: async (data: LoginFormData): Promise<NormalisedAuthResponse> => {
+    const response = await api.post<BackendAuthResponse>('/api/user/login', data);
+    return normalise(response.data);
   },
 
-  register: async (data: Omit<RegisterFormData, 'confirmPassword'>): Promise<AuthResponse> => {
-    const response = await api.post<ApiResponse<AuthResponse>>('/auth/register', data);
-    return response.data.data;
+  register: async (data: Omit<LoginFormData, 'confirmPassword'>): Promise<NormalisedAuthResponse> => {
+    const response = await api.post<BackendAuthResponse>('/api/user/register', data);
+    return normalise(response.data);
   },
 
   logout: async (): Promise<void> => {
-    await api.post('/auth/logout');
+    try { await api.post('/api/user/logout'); } catch { /* ignore */ }
   },
 
-  getMe: async (): Promise<User> => {
-    const response = await api.get<ApiResponse<User>>('/auth/me');
-    return response.data.data;
-  },
-
-  forgotPassword: async (email: string): Promise<void> => {
-    await api.post('/auth/forgot-password', { email });
-  },
-
-  resetPassword: async (token: string, password: string): Promise<void> => {
-    await api.post('/auth/reset-password', { token, password });
+  getMe: async (): Promise<BackendAuthResponse['user']> => {
+    const response = await api.get<BackendAuthResponse['user']>('/api/user/me');
+    return response.data;
   },
 };

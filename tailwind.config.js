@@ -28,6 +28,7 @@ module.exports = {
           DEFAULT: '#22c55e',
           dark: '#16a34a',
         },
+        accent: '#00FF87',
         surface: {
           DEFAULT: '#ffffff',
           secondary: '#f8fafc',
