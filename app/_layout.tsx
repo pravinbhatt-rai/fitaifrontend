@@ -1,6 +1,15 @@
 import '../global.css';
 import React, { useEffect } from 'react';
+import { LogBox } from 'react-native';
 import { Stack } from 'expo-router';
+
+// Suppress dev-only warnings that come from Expo/Reanimated internals, not app code:
+//  • SafeAreaView deprecation fires from expo-router's internal layout wrappers
+//  • Reduced motion is an OS accessibility setting — informational, not actionable
+LogBox.ignoreLogs([
+  'SafeAreaView has been deprecated',
+  '[Reanimated] Reduced motion setting is enabled',
+]);
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

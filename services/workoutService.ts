@@ -26,8 +26,13 @@ export interface WorkoutPlan {
   exercises: ExerciseInPlan[];
   warmup: string[];
   cooldown: string[];
-  should_workout?: boolean;
-  rest_reason?: string;
+}
+
+export interface DailyPlan {
+  should_workout: boolean;
+  reason: string;
+  workout_plan: WorkoutPlan | null;
+  rest_activities: string[];
 }
 
 export interface LogExercisePayload {
@@ -62,7 +67,7 @@ export function useWorkoutToday() {
   return useQuery({
     queryKey: QueryKeys.workouts.list({ today: true }),
     queryFn: async () => {
-      const res = await api.get<WorkoutPlan>(API.workout.today);
+      const res = await api.get<DailyPlan>(API.workout.today, { timeout: 90000 });
       return res.data;
     },
     staleTime: 1000 * 60 * 30,

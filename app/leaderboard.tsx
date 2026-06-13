@@ -39,8 +39,11 @@ export default function LeaderboardScreen() {
   const weeklyQuery = useQuery({
     queryKey: ['leaderboard', 'weekly', 50],
     queryFn: async () => {
-      const res = await api.get<LeaderboardEntry[]>(API.leaderboard.weekly, { params: { limit: 50 } });
-      return res.data;
+      const res = await api.get<{ leaderboard: Array<LeaderboardEntry & { weekly_xp?: number }>; count: number }>(
+        API.leaderboard.weekly,
+        { params: { limit: 50 } },
+      );
+      return (res.data.leaderboard ?? []).map((e) => ({ ...e, xp: e.weekly_xp ?? e.xp })) as LeaderboardEntry[];
     },
     staleTime: 1000 * 60 * 5,
   });

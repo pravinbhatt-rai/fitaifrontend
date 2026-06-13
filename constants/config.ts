@@ -1,15 +1,57 @@
 import Constants from 'expo-constants';
+import { NativeModules, Platform } from 'react-native';
 
 const extra = Constants.expoConfig?.extra ?? {};
 
+function resolveApiUrl(): string {
+  // 1. Explicit env override — set EXPO_PUBLIC_API_URL for production builds
+  const envUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (envUrl) return envUrl;
+
+  // 2. NativeModules.SourceCode.scriptURL is the most reliable source: it is the
+  //    actual URL Metro used to deliver this bundle, so its hostname is always the
+  //    correct LAN IP — works on physical Android, physical iOS, any network.
+  try {
+    const scriptURL: string | undefined = NativeModules.SourceCode?.scriptURL;
+    if (scriptURL) {
+      // e.g. "http://192.168.1.18:8081/index.bundle?platform=android&..."
+      const match = scriptURL.match(/^https?:\/\/([^:/]+)/);
+      const host = match?.[1];
+      if (host && host !== 'localhost' && host !== '127.0.0.1') {
+        return `http://${host}:8000`;
+      }
+    }
+  } catch {
+    // not available in web or bare workflow — continue
+  }
+
+  // 3. Expo Go manifest fallback (covers SDK < 49 and some edge cases)
+  const debuggerHost =
+    (Constants as any).expoGoConfig?.debuggerHost ??
+    (Constants as any).manifest?.debuggerHost ??
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost;
+  if (debuggerHost) {
+    const host = (debuggerHost as string).split(':')[0];
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      return `http://${host}:8000`;
+    }
+  }
+
+  // 4. Android emulator (host machine is at 10.0.2.2 inside the AVD)
+  if (Platform.OS === 'android') return 'http://10.0.2.2:8000';
+
+  // 5. iOS simulator / web
+  return 'http://localhost:8000';
+}
+
 export const Config = {
-  apiUrl: (extra.apiUrl as string) ?? 'http://localhost:8000',
-  apiTimeout: Number(process.env.EXPO_PUBLIC_API_TIMEOUT ?? 10000),
+  apiUrl: (extra.apiUrl as string) || resolveApiUrl(),
+  apiTimeout: Number(process.env.EXPO_PUBLIC_API_TIMEOUT ?? 30000),
   appEnv: (process.env.EXPO_PUBLIC_APP_ENV ?? 'development') as
     | 'development'
     | 'staging'
     | 'production',
-  isDev: process.env.EXPO_PUBLIC_APP_ENV === 'development',
+  isDev: process.env.EXPO_PUBLIC_APP_ENV !== 'production',
   isProd: process.env.EXPO_PUBLIC_APP_ENV === 'production',
 } as const;
 

@@ -27,6 +27,7 @@ import {
   useCompleteSession,
   useGenerateWorkout,
   type WorkoutPlan,
+  type DailyPlan,
   type ExerciseInPlan,
 } from '@/services/workoutService';
 import { useWeeklyAnalysis } from '@/services/workoutService';
@@ -511,11 +512,30 @@ export default function WorkoutScreen() {
             <UIText style={{ fontSize: 56, marginBottom: 16 }}>💤</UIText>
             <UIText variant="h3" style={{ color: '#FFF', marginBottom: 8 }}>Rest Day</UIText>
             <UIText style={{ color: '#666', textAlign: 'center', lineHeight: 22 }}>
-              {todayPlan.rest_reason ?? "Your body needs recovery time. Rest is part of the process!"}
+              {todayPlan.reason ?? "Your body needs recovery time. Rest is part of the process!"}
             </UIText>
+            {(todayPlan.rest_activities ?? []).length > 0 && (
+              <View className="mt-4 w-full">
+                <UIText variant="caption" style={{ color: '#555', marginBottom: 8 }}>Light activities you can do:</UIText>
+                {(todayPlan.rest_activities ?? []).map((a) => (
+                  <UIText key={a} style={{ color: '#888', marginBottom: 4 }}>• {a}</UIText>
+                ))}
+              </View>
+            )}
           </Animated.View>
+        ) : todayPlan?.workout_plan ? (
+          <WorkoutPlanCard plan={todayPlan.workout_plan} onStart={() => handleStartWorkout(todayPlan.workout_plan!)} />
         ) : todayPlan ? (
-          <WorkoutPlanCard plan={todayPlan} onStart={() => handleStartWorkout(todayPlan)} />
+          <Animated.View entering={FadeInDown.springify()} className="rounded-3xl p-6 items-center" style={{ backgroundColor: '#111', borderWidth: 1, borderColor: '#1F1F1F' }}>
+            <UIText style={{ fontSize: 48, marginBottom: 12 }}>💪</UIText>
+            <UIText variant="h3" style={{ color: '#FFF', marginBottom: 8 }}>Time to Train!</UIText>
+            <UIText style={{ color: '#666', textAlign: 'center', lineHeight: 22, marginBottom: 20 }}>
+              {todayPlan.reason ?? "AI is generating your personalised plan. Tap below to retry."}
+            </UIText>
+            <Pressable onPress={() => refetch()} className="rounded-xl px-6 py-3" style={{ backgroundColor: ACCENT + '22', borderWidth: 1, borderColor: ACCENT }}>
+              <UIText style={{ color: ACCENT }}>Generate Plan</UIText>
+            </Pressable>
+          </Animated.View>
         ) : null}
       </ScrollView>
     </SafeAreaView>

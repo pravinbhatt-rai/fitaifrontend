@@ -1,3 +1,4 @@
+// Use Config.apiUrl instead — this constant is kept for backwards compatibility only.
 export const API_BASE_URL = 'http://localhost:8000';
 
 export const API = {
@@ -55,6 +56,15 @@ export const API = {
     sendMessage: (id: number) => `/api/chat/session/${id}/message`,
     sendImage: (id: number) => `/api/chat/session/${id}/message/image`,
     deleteSession: (id: number) => `/api/chat/session/${id}`,
+  },
+
+  // Food detection pipeline (analyze → confirm qty → calculate → log)
+  food: {
+    analyze: '/api/food/analyze',
+    calculate: '/api/food/calculate',
+    log: '/api/food/log',
+    search: '/api/food/search',
+    manualAdd: '/api/food/manual-add',
   },
 
   // Game

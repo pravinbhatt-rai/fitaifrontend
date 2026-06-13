@@ -78,6 +78,83 @@ export interface LogFoodResponse {
   meal_type: string;
 }
 
+// ── Food search / manual-add types ───────────────────────────────────────────
+
+export interface SearchResult {
+  food_key: string;
+  display_name: string;
+  nutrition_per_100g: NutritionPer100g;
+  quantity_options: QuantityOption[];
+  suggested_quantity_grams: number;
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+  query: string;
+  count: number;
+}
+
+export interface ManualAddPayload {
+  food_key: string;
+  display_name: string;
+  quantity_grams: number;
+  meal_type: string;
+}
+
+// ── Food pipeline types ───────────────────────────────────────────────────────
+
+export interface QuantityOption {
+  label: string;
+  grams: number;
+}
+
+export interface NutritionPer100g {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface DetectedItem {
+  item_id: string;
+  detected_name: string;
+  food_key: string | null;
+  display_name: string;
+  confidence: number;
+  needs_manual_selection: boolean;
+  suggested_quantity_grams: number;
+  quantity_options: QuantityOption[];
+  nutrition_per_100g: NutritionPer100g | null;
+}
+
+export interface AnalyzeResponse {
+  analysis_id: string;
+  detected_items: DetectedItem[];
+  meal_type: string | null;
+}
+
+export interface CalculatedItem {
+  food_key: string;
+  display_name: string;
+  quantity_grams: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface MacroTotal {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface CalculateResponse {
+  items: CalculatedItem[];
+  total: MacroTotal;
+}
+
 // ── API calls ─────────────────────────────────────────────────────────────────
 
 async function fetchNutritionToday(): Promise<NutritionToday> {
@@ -125,6 +202,43 @@ async function logFoodImage(formData: FormData): Promise<LogFoodResponse> {
   return response.json() as Promise<LogFoodResponse>;
 }
 
+async function analyzeFoodImage(formData: FormData): Promise<AnalyzeResponse> {
+  const token = useAuthStore.getState().token;
+  const response = await fetch(`${Config.apiUrl}${API.food.analyze}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
+    throw new Error((err as any).detail ?? `Analysis failed: ${response.status}`);
+  }
+  return response.json() as Promise<AnalyzeResponse>;
+}
+
+async function calculateFoodMacros(items: Array<{ food_key: string; display_name?: string; quantity_grams: number }>): Promise<CalculateResponse> {
+  const res = await api.post<CalculateResponse>(API.food.calculate, { items });
+  return res.data;
+}
+
+async function logFoodItems(payload: {
+  meal_type: string;
+  items: CalculatedItem[];
+}): Promise<{ logged: boolean; count: number; log_ids: number[] }> {
+  const res = await api.post(API.food.log, payload);
+  return res.data;
+}
+
+async function searchFoods(query: string): Promise<SearchResponse> {
+  const res = await api.get<SearchResponse>(API.food.search, { params: { q: query } });
+  return res.data;
+}
+
+async function manualAddFood(payload: ManualAddPayload): Promise<{ logged: boolean; log_id: number }> {
+  const res = await api.post(API.food.manualAdd, payload);
+  return res.data;
+}
+
 async function deleteFoodLog(id: number): Promise<void> {
   await api.delete(API.nutrition.deleteLog(id));
 }
@@ -166,6 +280,43 @@ export function useLogFoodImage() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: logFoodImage,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QueryKeys.nutrition.today });
+    },
+  });
+}
+
+export function useAnalyzeFoodImage() {
+  return useMutation({ mutationFn: analyzeFoodImage });
+}
+
+export function useCalculateFoodMacros() {
+  return useMutation({ mutationFn: calculateFoodMacros });
+}
+
+export function useLogFoodItems() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: logFoodItems,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: QueryKeys.nutrition.today });
+    },
+  });
+}
+
+export function useSearchFoods(query: string) {
+  return useQuery({
+    queryKey: ['food', 'search', query],
+    queryFn: () => searchFoods(query),
+    enabled: query.trim().length >= 1,
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+export function useManualAddFood() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: manualAddFood,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: QueryKeys.nutrition.today });
     },

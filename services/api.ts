@@ -92,9 +92,24 @@ api.interceptors.response.use(
       .skipErrorToast;
 
     if (!skipToast && error.response?.status !== 401) {
-      const message =
-        (error.response?.data as { message?: string })?.message ?? 'Something went wrong';
-      useAppStore.getState().addToast({ type: 'error', title: message });
+      // Network error (no response) — can't reach the server.
+      // Only show one toast; don't spam one per request.
+      if (!error.response) {
+        const alreadyShown = (globalThis as any).__networkErrorShown;
+        if (!alreadyShown) {
+          (globalThis as any).__networkErrorShown = true;
+          useAppStore.getState().addToast({
+            type: 'error',
+            title: 'Cannot reach server — check Wi-Fi',
+          });
+          // Reset the flag after 8s so it can show again if needed
+          setTimeout(() => { (globalThis as any).__networkErrorShown = false; }, 8000);
+        }
+      } else {
+        const message =
+          (error.response?.data as { message?: string })?.message ?? 'Something went wrong';
+        useAppStore.getState().addToast({ type: 'error', title: message });
+      }
     }
 
     return Promise.reject(error);

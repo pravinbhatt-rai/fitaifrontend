@@ -369,7 +369,8 @@ function GameCard({
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
-    <Animated.View entering={FadeInDown.springify()} style={animStyle}>
+    <Animated.View entering={FadeInDown.springify()}>
+      <Animated.View style={animStyle}>
       <Pressable
         onPress={() => {
           if (!game.available) return;
@@ -451,6 +452,7 @@ function GameCard({
           </Pressable>
         </View>
       </Pressable>
+      </Animated.View>
     </Animated.View>
   );
 }

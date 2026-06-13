@@ -92,10 +92,10 @@ export function useLeaderboard(limit: number = 20) {
   return useQuery({
     queryKey: QueryKeys.leaderboard.global(limit),
     queryFn: async () => {
-      const res = await api.get<LeaderboardEntry[]>(API.leaderboard.global, {
+      const res = await api.get<{ leaderboard: LeaderboardEntry[]; count: number }>(API.leaderboard.global, {
         params: { limit },
       });
-      return res.data;
+      return res.data.leaderboard ?? [];
     },
     staleTime: 1000 * 60 * 5,
   });

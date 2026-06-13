@@ -185,7 +185,67 @@ function ActionPrompt({
   );
 }
 
-// ── SSE Fetch Helper ──────────────────────────────────────────────────────────
+// ── SSE via XHR (React Native compatible streaming) ───────────────────────────
+
+function readSseStream(
+  url: string,
+  headers: Record<string, string>,
+  body: string | FormData,
+  onToken: (t: string) => void,
+  onDone: (action: Message['action']) => void,
+  onError: (e: string) => void,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const xhr = new XMLHttpRequest();
+    let processedLength = 0;
+    let buffer = '';
+    let completed = false;
+
+    function processLine(line: string) {
+      if (!line.startsWith('data: ')) return;
+      const raw = line.slice(6).trim();
+      if (!raw) return;
+      try {
+        const evt = JSON.parse(raw);
+        if (evt.done) {
+          completed = true;
+          onDone(evt.action ?? null);
+        } else if (evt.token) {
+          onToken(evt.token);
+        }
+      } catch { /* partial JSON — ignore */ }
+    }
+
+    xhr.open('POST', url);
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.responseType = 'text';
+    xhr.timeout = 120000;
+
+    xhr.onprogress = () => {
+      const newText = xhr.responseText.slice(processedLength);
+      processedLength = xhr.responseText.length;
+      buffer += newText;
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      lines.forEach(processLine);
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        buffer.split('\n').forEach(processLine);
+        if (!completed) onError('Stream ended without a response');
+      } else {
+        onError(`Server error: ${xhr.status}`);
+      }
+      resolve();
+    };
+
+    xhr.onerror = () => { onError('Network error'); resolve(); };
+    xhr.ontimeout = () => { onError('Request timed out'); resolve(); };
+
+    xhr.send(body);
+  });
+}
 
 async function streamChat(
   sessionId: number,
@@ -195,60 +255,14 @@ async function streamChat(
   onDone: (action: Message['action']) => void,
   onError: (e: string) => void,
 ) {
-  try {
-    const response = await fetch(
-      `${Config.apiUrl}/api/chat/session/${sessionId}/message`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ content }),
-      },
-    );
-
-    if (!response.ok) {
-      onError(`Server error: ${response.status}`);
-      return;
-    }
-
-    const reader = response.body?.getReader();
-    if (!reader) {
-      onError('No response stream');
-      return;
-    }
-
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const line of lines) {
-        if (!line.startsWith('data: ')) continue;
-        const raw = line.slice(6).trim();
-        if (!raw) continue;
-        try {
-          const evt = JSON.parse(raw);
-          if (evt.done) {
-            onDone(evt.action ?? null);
-          } else if (evt.token) {
-            onToken(evt.token);
-          }
-        } catch {
-          // partial JSON — ignore
-        }
-      }
-    }
-  } catch (e: any) {
-    onError(e?.message ?? 'Network error');
-  }
+  await readSseStream(
+    `${Config.apiUrl}/api/chat/session/${sessionId}/message`,
+    { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    JSON.stringify({ content }),
+    onToken,
+    onDone,
+    onError,
+  );
 }
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
@@ -274,33 +288,38 @@ export default function ChatScreen() {
 
   // ── Create session on mount ───────────────────────────────────────────────
 
-  useEffect(() => {
+  const createSession = useCallback(async () => {
     if (!token || !user) return;
-
-    (async () => {
-      try {
-        const res = await fetch(`${Config.apiUrl}/api/chat/session`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        });
-        if (!res.ok) throw new Error(`${res.status}`);
-        const data = await res.json();
-        setSessionId(data.session_id);
-
-        // Welcome message
-        const name = user.name?.split(' ')[0] ?? 'there';
-        setMessages([
-          {
-            id: nextId(),
-            role: 'assistant',
-            content: `Hi ${name}! 👋 I'm your FitAI coach. I can see your nutrition and workout data in real-time. How can I help you today?`,
-          },
-        ]);
-      } catch (e: any) {
-        setInitError('Could not connect to AI coach. Is the backend running?');
-      }
-    })();
+    setInitError(null);
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch(`${Config.apiUrl}/api/chat/session`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(tid);
+      if (!res.ok) throw new Error(`${res.status}`);
+      const data = await res.json();
+      setSessionId(data.session_id);
+      const name = user.name?.split(' ')[0] ?? 'there';
+      setMessages([
+        {
+          id: nextId(),
+          role: 'assistant',
+          content: `Hi ${name}! 👋 I'm your FitAI coach. I can see your nutrition and workout data in real-time. How can I help you today?`,
+        },
+      ]);
+    } catch (e: any) {
+      clearTimeout(tid);
+      setInitError('Could not connect to AI coach. Check your connection and try again.');
+    }
   }, [token, user]);
+
+  useEffect(() => {
+    createSession();
+  }, [createSession]);
 
   // ── Send message ──────────────────────────────────────────────────────────
 
@@ -395,60 +414,37 @@ export default function ChatScreen() {
       formData.append('file', { uri: asset.uri, type: 'image/jpeg', name: 'food.jpg' } as any);
       if (inputText) formData.append('content', inputText);
 
-      const response = await fetch(
+      await readSseStream(
         `${Config.apiUrl}/api/chat/session/${sessionId}/message/image`,
-        {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
+        { Authorization: `Bearer ${token}` },
+        formData,
+        (tok) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, content: m.content + tok } : m,
+            ),
+          );
+        },
+        (action) => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, streaming: false, action: action ?? null } : m,
+            ),
+          );
+          if (action) setPendingAction(action);
+          setIsStreaming(false);
+        },
+        () => {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId
+                ? { ...m, content: 'Failed to analyse image.', streaming: false }
+                : m,
+            ),
+          );
+          setIsStreaming(false);
         },
       );
-
-      if (!response.ok) {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantMsgId
-              ? { ...m, content: 'Failed to analyse image.', streaming: false }
-              : m,
-          ),
-        );
-        setIsStreaming(false);
-        return;
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) { setIsStreaming(false); return; }
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue;
-          try {
-            const evt = JSON.parse(line.slice(6).trim());
-            if (evt.done) {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, streaming: false, action: evt.action ?? null } : m,
-                ),
-              );
-              if (evt.action) setPendingAction(evt.action);
-              setIsStreaming(false);
-            } else if (evt.token) {
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === assistantMsgId ? { ...m, content: m.content + evt.token } : m,
-                ),
-              );
-            }
-          } catch { /* ignore */ }
-        }
-      }
     } catch {
       Alert.alert('Error', 'Could not open photo library. Please try again.');
     }
@@ -480,7 +476,14 @@ export default function ChatScreen() {
       {initError ? (
         <View className="flex-1 items-center justify-center px-8">
           <UIText style={{ fontSize: 36, marginBottom: 16 }}>🔌</UIText>
-          <UIText style={{ color: '#888', textAlign: 'center' }}>{initError}</UIText>
+          <UIText style={{ color: '#888', textAlign: 'center', marginBottom: 24 }}>{initError}</UIText>
+          <Pressable
+            onPress={createSession}
+            className="rounded-xl px-6 py-3"
+            style={{ backgroundColor: ACCENT + '22', borderWidth: 1, borderColor: ACCENT }}
+          >
+            <UIText style={{ color: ACCENT }}>Retry Connection</UIText>
+          </Pressable>
         </View>
       ) : (
         <>
